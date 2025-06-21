@@ -20,5 +20,5 @@ fn main() {
 
     let ending = if newline_omit { "" } else { "\n" };
 
-    println!("{}{}", text.join(""), ending)
+    print!("{}{}", text.join(" "), ending)
 }
