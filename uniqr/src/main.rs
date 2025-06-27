@@ -1,7 +1,8 @@
+#![feature(file_buffered)]
 use clap::Parser;
-use color_eyre::Result;
+use color_eyre::{eyre::eyre, Result};
 use std::fs::File;
-use std::io::{self, BufRead, BufReader};
+use std::io::{self, BufRead, BufReader, Write};
 use thiserror::Error;
 
 #[derive(Parser, Debug)]
@@ -29,14 +30,37 @@ pub enum CliError {
 }
 
 fn run(cli: Cli) -> Result<()> {
-    let mut file = open(&cli.in_file)?;
+    let mut file = open(&cli.in_file).map_err(|e| eyre!("{}: {e}", cli.in_file))?;
+
     let mut line = String::new();
+
     loop {
+        let mut uniq: (u64, String) = (0, String::new());
         let line_bytes = file.read_line(&mut line)?;
+        uniq = (uniq.0 + 1, line.clone());
         if line_bytes == 0 {
             break;
         }
-        println!("{}", line);
+        match cli.out_file {
+            Some(ref path) => {
+                let mut out_file = File::create_buffered(path)?;
+                if cli.count {
+                    write!(&mut out_file, "{:>4} {}", uniq.0, uniq.1)?;
+                } else {
+                    write!(&mut out_file, "{}", uniq.1)?;
+                }
+
+                out_file.flush()?;
+            }
+            None => {
+                if cli.count {
+                    print!("{:>4} {}", uniq.0, uniq.1);
+                } else {
+                    print!("{}", uniq.1);
+                }
+            }
+        }
+
         line.clear();
     }
 

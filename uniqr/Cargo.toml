@@ -7,6 +7,7 @@ edition = "2024"
 clap = { version = "4.5.40", features = ["derive"] }
 color-eyre = "0.6.5"
 thiserror = "2.0.12"
+anyhow = "1.0.79"
 
 [dev-dependencies]
 assert_cmd = "2.0.17"
