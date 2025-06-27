@@ -33,36 +33,44 @@ fn run(cli: Cli) -> Result<()> {
     let mut file = open(&cli.in_file).map_err(|e| eyre!("{}: {e}", cli.in_file))?;
 
     let mut line = String::new();
+    let mut uniq: (u64, String) = (0, String::new());
+
+    let mut out_file: Box<dyn Write> = match &cli.out_file {
+        Some(out_name) => Box::new(File::create(out_name)?),
+        _ => Box::new(io::stdout()),
+    };
+
+    let mut print = |num: u64, text: &str| -> Result<()> {
+        if num > 0 {
+            if cli.count {
+                write!(out_file, "{num:>4} {text}")?;
+            } else {
+                write!(out_file, "{text}")?;
+            }
+        };
+        Ok(())
+    };
+
+    let mut line = String::new();
+    let mut previous = String::new();
+    let mut count: u64 = 0;
 
     loop {
-        let mut uniq: (u64, String) = (0, String::new());
-        let line_bytes = file.read_line(&mut line)?;
-        uniq = (uniq.0 + 1, line.clone());
-        if line_bytes == 0 {
+        let bytes = file.read_line(&mut line)?;
+        if bytes == 0 {
             break;
         }
-        match cli.out_file {
-            Some(ref path) => {
-                let mut out_file = File::create_buffered(path)?;
-                if cli.count {
-                    write!(&mut out_file, "{:>4} {}", uniq.0, uniq.1)?;
-                } else {
-                    write!(&mut out_file, "{}", uniq.1)?;
-                }
 
-                out_file.flush()?;
-            }
-            None => {
-                if cli.count {
-                    print!("{:>4} {}", uniq.0, uniq.1);
-                } else {
-                    print!("{}", uniq.1);
-                }
-            }
+        if line.trim_end() != previous.trim_end() {
+            print(count, &previous)?;
+            previous = line.clone();
+            count = 0;
         }
 
+        count += 1;
         line.clear();
     }
+    print(count, &previous)?;
 
     Ok(())
 }
