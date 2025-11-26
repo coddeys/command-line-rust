@@ -11,7 +11,6 @@ use std::{
 #[command(author, version, about)]
 /// Rust version of `comm`
 struct Args {
-    /// Input file 1
     #[arg()]
     file1: String,
 
