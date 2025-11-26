@@ -84,7 +84,7 @@ fn run(cli: Cli) -> Result<()> {
                 .any(|re| re.is_match(&entry.file_name().to_string_lossy()))
     };
 
-    for path in &cli.paths {
+   for path in &cli.paths {
         let entries = WalkDir::new(path)
             .into_iter()
             .filter_map(|e| match e {
