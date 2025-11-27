@@ -1,5 +1,12 @@
+use crate::Column::*;
 use color_eyre::Result;
+use color_eyre::eyre::eyre;
 use clap::{ArgAction, Parser};
+use std::{
+    cmp::Ordering::*,
+    fs::File,
+    io::{self, BufRead, BufReader},
+};
 
 #[derive(Parser, Debug)]
 #[command(name = "Commr")]
@@ -34,11 +41,112 @@ pub struct Cli {
     insensitive: bool,
 }
 
+fn open(filename: &str) -> Result<Box<dyn BufRead>> {
+    match filename {
+        "-" => Ok(Box::new(BufReader::new(io::stdin()))),
+        _ => Ok(Box::new(
+            BufReader::new(
+                File::open(filename)
+                    .map_err(|e| eyre!("{}: {}", filename, e))?,
+            ))),
+    }
+}
+
+enum Column<'a> {
+    Col1(&'a str),
+    Col2(&'a str),
+    Col3(&'a str),
+}
+
 
 fn main() -> Result<()> {
-    color_eyre::install();
+    color_eyre::install()?;
 
     let cli = Cli::parse();
+    let Cli { file1, file2, .. } = cli;
+    
+    if file1 == "-" && file2 == "-" {
+        return Err(eyre!("Both input files cannot be STDIN (\"-\")"));
+    }
+
+    let case = |line: String| {
+        if cli.insensitive {
+            line.to_lowercase()
+        } else {
+            line
+        }
+    };
+
+    let mut lines1 = open(&file1)?.lines().map_while(Result::ok).map(case);
+    let mut lines2 = open(&file2)?.lines().map_while(Result::ok).map(case);
+    
+    let mut line1 = lines1.next();
+    let mut line2 = lines2.next();
+
+    let print = |col: Column| {
+        let mut columns = vec![];
+        match col {
+            Col1(val) => {
+                if cli.show_col1 {
+                    columns.push(val);
+                }
+            }
+            Col2(val) => {
+                if cli.show_col2 {
+                    if cli.show_col1 {
+                        columns.push("");
+                    }
+                    columns.push(val);
+                }
+            }
+            Col3(val) => {
+                if cli.show_col3 {
+                    if cli.show_col1 {
+                        columns.push("");
+                    }
+                    if cli.show_col2 {
+                        columns.push("");
+                    }
+                    columns.push(val);
+                }
+            }
+        };
+
+        if !columns.is_empty() {
+            println!("{}", columns.join(&cli.delimiter));
+        }
+    };
+
+    
+    while line1.is_some() || line2.is_some() {
+        match (&line1, &line2) {
+            (Some(val1), Some(val2)) => match val1.cmp(val2) {
+                Equal => {
+                    print(Col3(val1));
+                    line1 = lines1.next();
+                    line2 = lines2.next();
+                }
+                Less => {
+                    print(Col1(val1));
+                    line1 = lines1.next();
+                }
+                Greater => {
+                    print(Col2(val2));
+                    line2 = lines2.next();
+                }
+            },
+            (Some(val1), None) => {
+                print(Col1(val1));
+                line1 = lines1.next();
+            }
+            (None, Some(val2)) => {
+                print(Col2(val2));
+                line2 = lines2.next();
+            }
+            _ => (),
+        }
+    }
 
     Ok(())
 }
+

@@ -6,6 +6,7 @@ edition = "2024"
 [dependencies]
 clap = { version = "4.5.53", features = ["derive", "env"] }
 color-eyre = "0.6.5"
+thiserror = "2.0.17"
 
 [dev-dependencies]
 assert_cmd = "2.1.1"
